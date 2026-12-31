@@ -1,0 +1,6 @@
+{
+  "name": "ألعاب اس دي — SD Games",
+  "description": "بوابة وتحميل الألعاب الرسمية لشركة اس دي جينيسس للتكنولوجيا الحديثة المحدودة — القضارف: ساعة الصفر (GEDAREF: ZERO HOUR).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

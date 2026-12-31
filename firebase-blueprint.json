@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "GameInfo": {
+      "title": "GameInfo",
+      "description": "Public metadata, version info, download link, changelog, and contact details for a hosted SD Genesis game.",
+      "type": "object",
+      "properties": {
+        "titleAr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Arabic display title of the game."
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "English display title of the game."
+        },
+        "subtitleAr": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short Arabic tagline shown in the hero section."
+        },
+        "descriptionAr": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Full Arabic description of the game."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[vV]?[0-9A-Za-z._\\-]+$",
+          "description": "Current release version badge (e.g. v1.0)."
+        },
+        "fileSize": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable installer or package size (e.g. 1.8 GB)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "coming_soon", "maintenance"],
+          "description": "Availability status of the game."
+        },
+        "downloadUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Direct HTTPS download URL (Google Drive, Firebase Storage, or GitHub Releases)."
+        },
+        "heroImageUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Hero backdrop image URL or local asset path."
+        },
+        "releaseNotes": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Latest update changelog notes separated by newlines."
+        },
+        "platformLabel": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Target platforms summary."
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Official contact email for SD Genesis."
+        },
+        "websiteUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Official studio website URL."
+        },
+        "socialTelegram": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialYoutube": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialX": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "titleAr",
+        "titleEn",
+        "descriptionAr",
+        "version",
+        "fileSize",
+        "status",
+        "downloadUrl",
+        "releaseNotes",
+        "updatedAt"
+      ]
+    },
+    "DownloadStats": {
+      "title": "DownloadStats",
+      "description": "Aggregated live download counters for a game.",
+      "type": "object",
+      "properties": {
+        "totalDownloads": {
+          "type": "integer",
+          "description": "Cumulative download count starting at 0."
+        },
+        "mobileDownloads": {
+          "type": "integer",
+          "description": "Cumulative downloads from mobile devices."
+        },
+        "pcDownloads": {
+          "type": "integer",
+          "description": "Cumulative downloads from desktop/PC devices."
+        },
+        "todayDownloads": {
+          "type": "integer",
+          "description": "Downloads recorded on todayDate (UTC YYYY-MM-DD)."
+        },
+        "todayDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Date string for todayDownloads tracking."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "totalDownloads",
+        "mobileDownloads",
+        "pcDownloads",
+        "todayDownloads",
+        "todayDate",
+        "updatedAt"
+      ]
+    },
+    "DownloadLog": {
+      "title": "DownloadLog",
+      "description": "Append-only log entry recorded when a visitor initiates a download.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "pc"]
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "deviceType", "version", "source", "createdAt"]
+    },
+    "ScreenshotItem": {
+      "title": "ScreenshotItem",
+      "description": "Game screenshot or tactical preview image grouped by exterior or interior category.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["exterior", "interior"]
+        },
+        "titleAr": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "captionAr": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "visualKey": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "category", "titleAr", "imageUrl", "order", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Allowlist record identifying an authorized administrator UID.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": ["active"]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameInfo" },
+      "description": "Publicly readable game metadata; admin-only writes."
+    },
+    "/stats/{gameId}": {
+      "schema": { "$ref": "#/entities/DownloadStats" },
+      "description": "Live download counters supporting strict +1 public increments and admin resets."
+    },
+    "/download_logs/{logId}": {
+      "schema": { "$ref": "#/entities/DownloadLog" },
+      "description": "Append-only download event log; public create, admin-only read/delete."
+    },
+    "/screenshots/{screenshotId}": {
+      "schema": { "$ref": "#/entities/ScreenshotItem" },
+      "description": "Public game screenshots organized by exterior and interior tabs; admin-only writes."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin UID allowlist; server/console managed only."
+    }
+  }
+}
