@@ -1,7 +1,9 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
+  setPersistence,
   type Auth,
   type User,
 } from 'firebase/auth';
@@ -76,6 +78,9 @@ if (resolved) {
     appId: resolved.appId,
   });
   auth = getAuth(app);
+  void setPersistence(auth, browserLocalPersistence).catch(() => {
+    // Fallback to default in-memory/session persistence if storage is blocked
+  });
   db = resolved.databaseId && resolved.databaseId !== '(default)'
     ? getFirestore(app, resolved.databaseId)
     : getFirestore(app);
@@ -174,7 +179,8 @@ export function isBootstrappedAdmin(user: User | null): boolean {
   return getAllowedAdminEmails().includes(user.email.toLowerCase());
 }
 
-export function translateAuthError(code: string): string {
+export function translateAuthError(code: string, hostname?: string): string {
+  const host = hostname || (typeof window !== 'undefined' ? window.location.hostname : '');
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
@@ -185,14 +191,26 @@ export function translateAuthError(code: string): string {
     case 'auth/too-many-requests':
       return 'تم تجاوز عدد المحاولات المسموح بها. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.';
     case 'auth/operation-not-allowed':
-      return 'تسجيل الدخول بالبريد الإلكتروني غير مفعّل بعد في Firebase Console. يمكنك تفعيله من Authentication > Sign-in method أو استخدام تسجيل الدخول عبر Google.';
+      return 'طريقة تسجيل الدخول هذه غير مفعّلة بعد في Firebase Console. فعّل Google أو Email/Password من Authentication → Sign-in method.';
+    case 'auth/configuration-not-found':
+      return 'لم يتم تفعيل Firebase Authentication بعد في المشروع. افتح Firebase Console واضغط Get Started داخل قسم Authentication.';
+    case 'auth/unauthorized-domain':
+      return `النطاق الحالي (${host}) غير مضاف ضمن النطاقات المصرح بها في Firebase. افتح Firebase Console → Authentication → Settings → Authorized domains وأضف النطاق: ${host}`;
     case 'auth/popup-closed-by-user':
-      return 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.';
+      return 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية. جرّب مرة أخرى أو افتح الصفحة في تبويب جديد.';
+    case 'auth/cancelled-popup-request':
+      return 'تم إلغاء طلب تسجيل الدخول السابق. اضغط زر تسجيل الدخول مرة واحدة فقط.';
     case 'auth/popup-blocked':
-      return 'قام المتصفح بحظر نافذة تسجيل الدخول المنبثقة.';
+      return 'قام المتصفح أو نافذة المعاينة بحظر النافذة المنبثقة. اسمح بالنوافذ المنبثقة أو اضغط «فتح صفحة الدخول في تبويب جديد».';
+    case 'auth/web-storage-unsupported':
+      return 'المتصفح يمنع تخزين الجلسة داخل الإطار الحالي. افتح صفحة الإدارة في تبويب جديد ثم سجّل الدخول.';
+    case 'auth/internal-error':
+      return 'حدث خطأ داخلي أثناء فتح نافذة Google داخل المعاينة. جرّب فتح صفحة الدخول في تبويب جديد.';
     case 'auth/network-request-failed':
       return 'تعذر الاتصال بخادم المصادقة. تحقق من اتصال الإنترنت.';
     default:
-      return 'تعذر إتمام تسجيل الدخول. تأكد من صحة البيانات وإعدادات Firebase.';
+      return code
+        ? `تعذر إتمام تسجيل الدخول (${code}). جرّب فتح الصفحة في تبويب جديد أو راجع إعدادات Firebase Authentication.`
+        : 'تعذر إتمام تسجيل الدخول. تأكد من صحة البيانات وإعدادات Firebase.';
   }
 }

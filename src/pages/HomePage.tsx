@@ -11,7 +11,7 @@ import {
   recordDownloadEvent,
   subscribeDownloadStats,
 } from '../lib/store';
-import { sanitizeUrl } from '../lib/validation';
+import { normalizeDownloadUrl } from '../lib/validation';
 import {
   DEFAULT_GAME_INFO,
   DEFAULT_SCREENSHOTS,
@@ -68,7 +68,7 @@ export const HomePage: React.FC = () => {
       const { nextStats } = await recordDownloadEvent(stats, gameInfo.version, 'storefront');
       setStats(nextStats);
 
-      const safeUrl = sanitizeUrl(gameInfo.downloadUrl);
+      const safeUrl = normalizeDownloadUrl(gameInfo.downloadUrl);
       if (safeUrl) {
         const anchor = document.createElement('a');
         anchor.href = safeUrl;

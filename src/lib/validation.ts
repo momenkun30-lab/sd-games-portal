@@ -40,6 +40,27 @@ export function sanitizeUrl(raw: string): string {
   }
 }
 
+export function normalizeDownloadUrl(raw: string): string {
+  const safe = sanitizeUrl(raw);
+  if (!safe) return '';
+  try {
+    const parsed = new URL(safe);
+    if (parsed.hostname.includes('drive.google.com')) {
+      const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch?.[1]) {
+        return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
+      }
+      const idParam = parsed.searchParams.get('id');
+      if (idParam && /^[a-zA-Z0-9_-]+$/.test(idParam) && (parsed.pathname === '/open' || parsed.pathname === '/uc')) {
+        return `https://drive.google.com/uc?export=download&id=${idParam}`;
+      }
+    }
+  } catch {
+    return safe;
+  }
+  return safe;
+}
+
 export function computeNextStats(
   current: DownloadStats,
   deviceType: DeviceType,

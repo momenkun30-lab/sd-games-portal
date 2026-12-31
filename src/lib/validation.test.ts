@@ -4,6 +4,7 @@ import {
   computeNextStats,
   detectDeviceType,
   formatDownloadCount,
+  normalizeDownloadUrl,
   parseReleaseNotes,
   sanitizeUrl,
   validateGameInfo,
@@ -108,4 +109,20 @@ test('formatDownloadCount and parseReleaseNotes handle edge cases cleanly', () =
     'بند ثاني',
     'بند ثالث',
   ]);
+});
+
+test('normalizeDownloadUrl converts Google Drive share URLs into direct download links', () => {
+  assert.equal(
+    normalizeDownloadUrl('https://drive.google.com/file/d/1AbCdEf_12345/view?usp=sharing'),
+    'https://drive.google.com/uc?export=download&id=1AbCdEf_12345'
+  );
+  assert.equal(
+    normalizeDownloadUrl('https://drive.google.com/open?id=1AbCdEf_12345'),
+    'https://drive.google.com/uc?export=download&id=1AbCdEf_12345'
+  );
+  assert.equal(
+    normalizeDownloadUrl('https://github.com/sd-genesis/game/releases/download/v1.0/app.apk'),
+    'https://github.com/sd-genesis/game/releases/download/v1.0/app.apk'
+  );
+  assert.equal(normalizeDownloadUrl('javascript:alert(1)'), '');
 });

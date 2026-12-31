@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Save } from 'lucide-react';
+import { ExternalLink, Save } from 'lucide-react';
 import type { GameInfo } from '../../types/game';
-import { validateGameInfo } from '../../lib/validation';
+import { firebaseProjectId } from '../../lib/firebase';
+import { normalizeDownloadUrl, validateGameInfo } from '../../lib/validation';
 
 interface LinkVersionPanelProps {
   gameInfo: GameInfo;
@@ -23,13 +24,24 @@ export const LinkVersionPanel: React.FC<LinkVersionPanelProps> = ({ gameInfo, on
     setReleaseNotes(gameInfo.releaseNotes);
   }, [gameInfo]);
 
+  const normalizedPreview = normalizeDownloadUrl(downloadUrl);
+  const wasConvertedFromDrive =
+    Boolean(downloadUrl.trim()) &&
+    normalizedPreview !== downloadUrl.trim() &&
+    normalizedPreview.includes('drive.google.com/uc?export=download');
+
+  const storageConsoleUrl = firebaseProjectId
+    ? `https://console.firebase.google.com/project/${firebaseProjectId}/storage`
+    : 'https://console.firebase.google.com';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
 
+    const finalUrl = normalizeDownloadUrl(downloadUrl) || downloadUrl.trim();
     const candidate: GameInfo = {
       ...gameInfo,
-      downloadUrl,
+      downloadUrl: finalUrl,
       version,
       fileSize,
       releaseNotes,
@@ -43,7 +55,13 @@ export const LinkVersionPanel: React.FC<LinkVersionPanelProps> = ({ gameInfo, on
     setSaving(true);
     try {
       await onSave(candidate);
-      setFeedback({ type: 'ok', text: 'تم حفظ رابط التحميل والإصدار وملاحظات التحديث بنجاح.' });
+      setDownloadUrl(finalUrl);
+      setFeedback({
+        type: 'ok',
+        text: wasConvertedFromDrive
+          ? 'تم تحويل رابط Google Drive إلى رابط تحميل مباشر وحفظ التغييرات بنجاح.'
+          : 'تم حفظ رابط التحميل والإصدار وملاحظات التحديث بنجاح.',
+      });
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -61,8 +79,44 @@ export const LinkVersionPanel: React.FC<LinkVersionPanelProps> = ({ gameInfo, on
           رابط التحميل والإصدار
         </h2>
         <p className="text-sm text-[#C0C0C0] mt-1">
-          أدخل رابط التحميل المباشر من Google Drive أو Firebase Storage أو GitHub Releases.
+          ارفع ملف اللعبة أولاً في إحدى المنصات أدناه، ثم الصق الرابط هنا واضغط «حفظ التغييرات».
         </p>
+      </div>
+
+      {/* Ready-to-click Upload Destinations */}
+      <div className="border border-[#D4AF37]/30 bg-[#0E0F13] p-5">
+        <p className="text-xs font-bold text-[#D4AF37] mb-3">
+          روابط جاهزة لرفع ملف اللعبة (.apk / .zip / .exe)
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <a
+            href="https://github.com/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#D4AF37] hover:bg-[#E8C95F] text-[#070709] text-xs font-extrabold transition-colors"
+          >
+            <span>رفع على GitHub (حتى 2GB مجاناً)</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <a
+            href="https://drive.google.com/drive/my-drive"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 border border-white/20 hover:border-[#D4AF37] text-white hover:text-[#D4AF37] text-xs font-bold transition-colors"
+          >
+            <span>رفع على Google Drive</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <a
+            href={storageConsoleUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 border border-white/20 hover:border-[#D4AF37] text-white hover:text-[#D4AF37] text-xs font-bold transition-colors"
+          >
+            <span>فتح Firebase Storage</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </div>
 
       {feedback && (
@@ -91,6 +145,11 @@ export const LinkVersionPanel: React.FC<LinkVersionPanelProps> = ({ gameInfo, on
           placeholder="https://github.com/sd-genesis/gedaref/releases/download/v1.0/GedarefZeroHour.zip"
           className="w-full px-4 py-3 bg-[#0E0F13] border border-white/15 focus:border-[#D4AF37] focus:outline-none text-white text-sm text-left"
         />
+        {wasConvertedFromDrive && (
+          <p className="mt-2 text-xs text-[#D4AF37]">
+            تم رصد رابط Google Drive — سيتم تحويله تلقائياً إلى رابط تحميل مباشر عند الحفظ.
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
