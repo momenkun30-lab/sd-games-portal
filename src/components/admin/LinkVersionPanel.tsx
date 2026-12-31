@@ -53,21 +53,35 @@ export const LinkVersionPanel: React.FC<LinkVersionPanelProps> = ({ gameInfo, on
     }
 
     setSaving(true);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      await onSave(candidate);
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error('انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database')),
+          10_000
+        );
+      });
+      await Promise.race([onSave(candidate), timeoutPromise]);
       setDownloadUrl(finalUrl);
       setFeedback({
         type: 'ok',
         text: wasConvertedFromDrive
-          ? 'تم تحويل رابط Google Drive إلى رابط تحميل مباشر وحفظ التغييرات بنجاح.'
-          : 'تم حفظ رابط التحميل والإصدار وملاحظات التحديث بنجاح.',
+          ? 'تم حفظ البيانات بنجاح! وتم تحويل رابط Google Drive إلى رابط تحميل مباشر.'
+          : 'تم حفظ البيانات بنجاح!',
       });
     } catch (err) {
+      console.error('LinkVersionPanel save failed:', err);
       setFeedback({
         type: 'err',
-        text: err instanceof Error ? err.message : 'تعذر حفظ التغييرات.',
+        text:
+          err instanceof Error && err.message
+            ? err.message
+            : 'انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database',
       });
     } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
       setSaving(false);
     }
   };

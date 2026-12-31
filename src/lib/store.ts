@@ -133,6 +133,60 @@ export async function fetchGameInfo(): Promise<{ data: GameInfo; source: 'firest
   }
 }
 
+const SAVE_TIMEOUT_MS = 10_000;
+
+class SaveTimeoutError extends Error {
+  readonly code = 'save-timeout';
+  constructor() {
+    super('انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database');
+    this.name = 'SaveTimeoutError';
+  }
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number = SAVE_TIMEOUT_MS): Promise<T> {
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timerId = setTimeout(() => reject(new SaveTimeoutError()), ms);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+  }
+}
+
+export function mapFirestoreErrorToArabic(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code).toLowerCase()
+      : '';
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+
+  if (code === 'permission-denied' || msg.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
+    return 'تم رفض الصلاحية في Firestore Rules؛ تأكد من السماح بالكتابة لحساب الأدمن';
+  }
+  if (code === 'save-timeout' || msg.includes('انتهت مهلة الحفظ') || code === 'unavailable' || msg.includes('offline') || msg.includes('client is offline')) {
+    return 'انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database';
+  }
+  if (code === 'unauthenticated' || msg.includes('unauthenticated')) {
+    return 'انتهت صلاحية جلسة الدخول؛ يرجى تسجيل الخروج ثم إعادة الدخول بحساب الإدارة';
+  }
+  if (code === 'not-found' || msg.includes('not-found') || msg.includes('database') && msg.includes('not found')) {
+    return 'قاعدة بيانات Firestore غير موجودة بهذا المعرف؛ تحقق من إعداد VITE_FIREBASE_DATABASE_ID';
+  }
+  if (code === 'failed-precondition') {
+    return 'انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database';
+  }
+  if (code === 'resource-exhausted' || msg.includes('quota exceeded')) {
+    return 'تم تجاوز حصة الكتابة اليومية لقاعدة بيانات Firestore. يرجى المحاولة لاحقاً.';
+  }
+  return error instanceof Error && error.message && !error.message.startsWith('{')
+    ? error.message
+    : 'تعذر الحفظ في قاعدة البيانات. تحقق من اتصال الإنترنت وصلاحيات Firestore.';
+}
+
 export async function saveGameInfo(info: GameInfo): Promise<'firestore' | 'local'> {
   const check = validateGameInfo(info);
   if (!check.valid) {
@@ -161,34 +215,47 @@ export async function saveGameInfo(info: GameInfo): Promise<'firestore' | 'local
 
   writeLocal(LS_KEYS.game, sanitized);
 
-  if (!db || !isFirebaseConfigured || !auth?.currentUser) {
+  if (!db || !isFirebaseConfigured) {
+    console.warn('Firestore db is not initialized; saved game info locally.');
     return 'local';
+  }
+  if (!auth?.currentUser) {
+    throw new Error('انتهت صلاحية جلسة الدخول؛ يرجى تسجيل الدخول مرة أخرى لحساب الإدارة.');
   }
 
   const path = `games/${PRIMARY_GAME_ID}`;
+  const docRef = doc(db, 'games', PRIMARY_GAME_ID);
   try {
-    await setDoc(doc(db, 'games', PRIMARY_GAME_ID), {
-      titleAr: sanitized.titleAr,
-      titleEn: sanitized.titleEn,
-      subtitleAr: sanitized.subtitleAr,
-      descriptionAr: sanitized.descriptionAr,
-      version: sanitized.version,
-      fileSize: sanitized.fileSize,
-      status: sanitized.status,
-      downloadUrl: sanitized.downloadUrl,
-      heroImageUrl: sanitized.heroImageUrl,
-      releaseNotes: sanitized.releaseNotes,
-      platformLabel: sanitized.platformLabel,
-      contactEmail: sanitized.contactEmail,
-      websiteUrl: sanitized.websiteUrl,
-      socialTelegram: sanitized.socialTelegram,
-      socialYoutube: sanitized.socialYoutube,
-      socialX: sanitized.socialX,
-      updatedAt: serverTimestamp(),
-    });
+    await withTimeout(
+      setDoc(
+        docRef,
+        {
+          titleAr: sanitized.titleAr,
+          titleEn: sanitized.titleEn,
+          subtitleAr: sanitized.subtitleAr,
+          descriptionAr: sanitized.descriptionAr,
+          version: sanitized.version,
+          fileSize: sanitized.fileSize,
+          status: sanitized.status,
+          downloadUrl: sanitized.downloadUrl,
+          heroImageUrl: sanitized.heroImageUrl,
+          releaseNotes: sanitized.releaseNotes,
+          platformLabel: sanitized.platformLabel,
+          contactEmail: sanitized.contactEmail,
+          websiteUrl: sanitized.websiteUrl,
+          socialTelegram: sanitized.socialTelegram,
+          socialYoutube: sanitized.socialYoutube,
+          socialX: sanitized.socialX,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      ),
+      SAVE_TIMEOUT_MS
+    );
     return 'firestore';
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    console.error('Firestore Error:', JSON.stringify(buildFirestoreErrorInfo(error, OperationType.WRITE, path)), error);
+    throw new Error(mapFirestoreErrorToArabic(error));
   }
 }
 
@@ -438,20 +505,24 @@ export async function addScreenshotItem(input: {
   }
 
   try {
-    const docRef = await addDoc(collection(db, 'screenshots'), {
-      gameId: PRIMARY_GAME_ID,
-      category: newItem.category,
-      titleAr: newItem.titleAr,
-      captionAr: newItem.captionAr,
-      imageUrl: newItem.imageUrl,
-      order: newItem.order,
-      createdAt: serverTimestamp(),
-    });
+    const docRef = await withTimeout(
+      addDoc(collection(db, 'screenshots'), {
+        gameId: PRIMARY_GAME_ID,
+        category: newItem.category,
+        titleAr: newItem.titleAr,
+        captionAr: newItem.captionAr,
+        imageUrl: newItem.imageUrl,
+        order: newItem.order,
+        createdAt: serverTimestamp(),
+      }),
+      SAVE_TIMEOUT_MS
+    );
     const saved = { ...newItem, id: docRef.id };
     writeLocal(LS_KEYS.screenshots, [...currentLocal, saved]);
     return saved;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, 'screenshots');
+    console.error('Firestore Error:', JSON.stringify(buildFirestoreErrorInfo(error, OperationType.CREATE, 'screenshots')), error);
+    throw new Error(mapFirestoreErrorToArabic(error));
   }
 }
 
@@ -462,17 +533,17 @@ export async function deleteScreenshotItem(item: ScreenshotItem): Promise<void> 
 
   if (!db || !isFirebaseConfigured || !auth?.currentUser) return;
   if (item.id.startsWith('ext-') || item.id.startsWith('int-') || item.id.startsWith('shot-')) {
-    // Only attempt Firestore delete if it's a real Firestore doc ID or ignore if not found
     try {
-      await deleteDoc(doc(db, 'screenshots', item.id));
+      await withTimeout(deleteDoc(doc(db, 'screenshots', item.id)), SAVE_TIMEOUT_MS);
     } catch {
       // Safe to ignore for local seed defaults
     }
     return;
   }
   try {
-    await deleteDoc(doc(db, 'screenshots', item.id));
+    await withTimeout(deleteDoc(doc(db, 'screenshots', item.id)), SAVE_TIMEOUT_MS);
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `screenshots/${item.id}`);
+    console.error('Firestore Error:', JSON.stringify(buildFirestoreErrorInfo(error, OperationType.DELETE, `screenshots/${item.id}`)), error);
+    throw new Error(mapFirestoreErrorToArabic(error));
   }
 }

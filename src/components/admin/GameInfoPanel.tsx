@@ -30,15 +30,29 @@ export const GameInfoPanel: React.FC<GameInfoPanelProps> = ({ gameInfo, onSave }
       return;
     }
     setSaving(true);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      await onSave(form);
-      setFeedback({ type: 'ok', text: 'تم تحديث معلومات اللعبة وحالتها بنجاح.' });
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error('انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database')),
+          10_000
+        );
+      });
+      await Promise.race([onSave(form), timeoutPromise]);
+      setFeedback({ type: 'ok', text: 'تم حفظ البيانات بنجاح!' });
     } catch (err) {
+      console.error('GameInfoPanel save failed:', err);
       setFeedback({
         type: 'err',
-        text: err instanceof Error ? err.message : 'تعذر حفظ معلومات اللعبة.',
+        text:
+          err instanceof Error && err.message
+            ? err.message
+            : 'انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database',
       });
     } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
       setSaving(false);
     }
   };
