@@ -133,12 +133,12 @@ export async function fetchGameInfo(): Promise<{ data: GameInfo; source: 'firest
   }
 }
 
-const SAVE_TIMEOUT_MS = 10_000;
+const SAVE_TIMEOUT_MS = 25_000;
 
 class SaveTimeoutError extends Error {
   readonly code = 'save-timeout';
   constructor() {
-    super('انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database');
+    super('انتهت مهلة الحفظ بعد 25 ثانية، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database');
     this.name = 'SaveTimeoutError';
   }
 }
@@ -158,33 +158,39 @@ async function withTimeout<T>(promise: Promise<T>, ms: number = SAVE_TIMEOUT_MS)
 }
 
 export function mapFirestoreErrorToArabic(error: unknown): string {
-  const code =
+  const rawCode =
     typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code).toLowerCase()
+      ? String((error as { code?: unknown }).code)
       : '';
-  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const code = rawCode.toLowerCase();
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const msg = rawMessage.toLowerCase();
+  const detail = rawCode || rawMessage
+    ? ` [${rawCode ? `${rawCode}: ` : ''}${rawMessage}]`
+    : '';
 
   if (code === 'permission-denied' || msg.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
-    return 'تم رفض الصلاحية في Firestore Rules؛ تأكد من السماح بالكتابة لحساب الأدمن';
+    return `تم رفض الصلاحية في Firestore Rules؛ تأكد من السماح بالكتابة لحساب الأدمن.${detail}`;
   }
-  if (code === 'save-timeout' || msg.includes('انتهت مهلة الحفظ') || code === 'unavailable' || msg.includes('offline') || msg.includes('client is offline')) {
-    return 'انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database';
+  if (code === 'save-timeout') {
+    return `انتهت مهلة الحفظ بعد 25 ثانية، تحقق من اتصال الإنترنت أو من تفعيل قاعدة Firestore.${detail}`;
+  }
+  if (code === 'unavailable' || msg.includes('offline') || msg.includes('client is offline')) {
+    return `تعذر الوصول إلى خادم Firestore (غير متصل بالإنترنت أو الخادم غير متاح).${detail}`;
   }
   if (code === 'unauthenticated' || msg.includes('unauthenticated')) {
-    return 'انتهت صلاحية جلسة الدخول؛ يرجى تسجيل الخروج ثم إعادة الدخول بحساب الإدارة';
+    return `انتهت صلاحية جلسة الدخول؛ يرجى تسجيل الخروج ثم إعادة الدخول بحساب الإدارة.${detail}`;
   }
-  if (code === 'not-found' || msg.includes('not-found') || msg.includes('database') && msg.includes('not found')) {
-    return 'قاعدة بيانات Firestore غير موجودة بهذا المعرف؛ تحقق من إعداد VITE_FIREBASE_DATABASE_ID';
+  if (code === 'not-found' || msg.includes('not-found') || (msg.includes('database') && msg.includes('not found'))) {
+    return `قاعدة بيانات Firestore غير موجودة بهذا المعرف؛ تحقق من إعداد VITE_FIREBASE_DATABASE_ID.${detail}`;
   }
   if (code === 'failed-precondition') {
-    return 'انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database';
+    return `تعذر تنفيذ الحفظ بسبب شرط مسبق في Firestore.${detail}`;
   }
   if (code === 'resource-exhausted' || msg.includes('quota exceeded')) {
-    return 'تم تجاوز حصة الكتابة اليومية لقاعدة بيانات Firestore. يرجى المحاولة لاحقاً.';
+    return `تم تجاوز حصة الكتابة اليومية لقاعدة بيانات Firestore. يرجى المحاولة لاحقاً.${detail}`;
   }
-  return error instanceof Error && error.message && !error.message.startsWith('{')
-    ? error.message
-    : 'تعذر الحفظ في قاعدة البيانات. تحقق من اتصال الإنترنت وصلاحيات Firestore.';
+  return `تعذر الحفظ في قاعدة البيانات.${detail || ' تحقق من اتصال الإنترنت وصلاحيات Firestore.'}`;
 }
 
 export async function saveGameInfo(info: GameInfo): Promise<'firestore' | 'local'> {

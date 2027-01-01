@@ -57,8 +57,8 @@ export const LinkVersionPanel: React.FC<LinkVersionPanelProps> = ({ gameInfo, on
     try {
       const timeoutPromise = new Promise<never>((_, reject) => {
         timeoutId = setTimeout(
-          () => reject(new Error('انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database')),
-          10_000
+          () => reject(new Error('انتهت مهلة الحفظ بعد 25 ثانية، تحقق من اتصال الإنترنت أو من تفعيل قاعدة Firestore [save-timeout]')),
+          25_000
         );
       });
       await Promise.race([onSave(candidate), timeoutPromise]);
@@ -71,12 +71,13 @@ export const LinkVersionPanel: React.FC<LinkVersionPanelProps> = ({ gameInfo, on
       });
     } catch (err) {
       console.error('LinkVersionPanel save failed:', err);
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      const rawMsg = err instanceof Error ? err.message : String(err);
       setFeedback({
         type: 'err',
-        text:
-          err instanceof Error && err.message
-            ? err.message
-            : 'انتهت مهلة الحفظ، تحقق من اتصال الإنترنت أو من تفعيل Firestore Database',
+        text: rawMsg
+          ? (code && !rawMsg.includes(code) ? `${rawMsg} [${code}]` : rawMsg)
+          : 'تعذر حفظ البيانات. تحقق من اتصال الإنترنت وقاعدة Firestore.',
       });
     } finally {
       if (timeoutId !== undefined) {

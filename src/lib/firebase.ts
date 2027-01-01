@@ -26,10 +26,14 @@ interface ResolvedFirebaseConfig {
   databaseId: string;
 }
 
+export const FIRESTORE_DATABASE_ID = 'ai-studio-e26d72f5-69c1-454d-a966-599c257acad9';
+
 function resolveConfig(): ResolvedFirebaseConfig | null {
   const env = import.meta.env;
   const envApiKey = (env.VITE_FIREBASE_API_KEY as string | undefined)?.trim();
   const envProjectId = (env.VITE_FIREBASE_PROJECT_ID as string | undefined)?.trim();
+  const rawEnvDbId = (env.VITE_FIREBASE_DATABASE_ID as string | undefined)?.trim();
+  const envDatabaseId = rawEnvDbId && rawEnvDbId !== '(default)' ? rawEnvDbId : '';
 
   if (envApiKey && envProjectId) {
     return {
@@ -39,7 +43,7 @@ function resolveConfig(): ResolvedFirebaseConfig | null {
       storageBucket: (env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined)?.trim() || `${envProjectId}.firebasestorage.app`,
       messagingSenderId: (env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined)?.trim() || '',
       appId: (env.VITE_FIREBASE_APP_ID as string | undefined)?.trim() || '',
-      databaseId: (env.VITE_FIREBASE_DATABASE_ID as string | undefined)?.trim() || '(default)',
+      databaseId: envDatabaseId || appletConfig?.firestoreDatabaseId || FIRESTORE_DATABASE_ID,
     };
   }
 
@@ -51,7 +55,7 @@ function resolveConfig(): ResolvedFirebaseConfig | null {
       storageBucket: appletConfig.storageBucket,
       messagingSenderId: appletConfig.messagingSenderId,
       appId: appletConfig.appId,
-      databaseId: appletConfig.firestoreDatabaseId || '(default)',
+      databaseId: appletConfig.firestoreDatabaseId || FIRESTORE_DATABASE_ID,
     };
   }
 
@@ -62,6 +66,7 @@ const resolved = resolveConfig();
 
 export const isFirebaseConfigured = Boolean(resolved);
 export const firebaseProjectId = resolved?.projectId ?? '';
+export const firebaseDatabaseId = resolved?.databaseId ?? FIRESTORE_DATABASE_ID;
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
@@ -81,9 +86,7 @@ if (resolved) {
   void setPersistence(auth, browserLocalPersistence).catch(() => {
     // Fallback to default in-memory/session persistence if storage is blocked
   });
-  db = resolved.databaseId && resolved.databaseId !== '(default)'
-    ? getFirestore(app, resolved.databaseId)
-    : getFirestore(app);
+  db = getFirestore(app, resolved.databaseId || FIRESTORE_DATABASE_ID);
   storage = getStorage(app);
 }
 
